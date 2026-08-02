@@ -95,9 +95,29 @@
   .query-toggle{margin-top:12px;}
   .query-toggle summary{cursor:pointer;font-family:var(--mono);font-size:11px;color:var(--muted);list-style:none;}
   .query-toggle summary::-webkit-details-marker{display:none;}
-  .query-toggle summary:before{content:"▸ see query";}
-  .query-toggle[open] summary:before{content:"▾ see query";}
+  .query-toggle summary:before{content:"▸ Analysis";}
+  .query-toggle[open] summary:before{content:"▾ Analysis";}
   .query-box{font-family:var(--mono);font-size:11px;color:var(--accent);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin-top:8px;white-space:pre-wrap;}
+
+  .analysis-body{margin-top:8px;display:flex;flex-direction:column;gap:10px;}
+  .analysis-block .alabel{font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:3px;}
+  .analysis-block .atext{font-size:12.5px;color:var(--text);}
+
+  .review-link{
+    font-family:var(--mono);font-size:11.5px;color:var(--muted);background:none;border:none;
+    cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px;
+  }
+  .review-link:hover{color:var(--text);}
+  .review-confirm{font-family:var(--mono);font-size:10.5px;color:var(--amber, #d9a441);}
+
+  .suggested{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+  .sugg-chip{
+    font-family:var(--sans);font-size:11.5px;color:var(--muted);
+    border:1px solid var(--border);border-radius:16px;padding:5px 12px;background:var(--bg);
+    cursor:pointer;transition:all .15s;
+  }
+  .sugg-chip:hover{border-color:var(--accent);color:var(--text);}
+  .sugg-chip.used{opacity:.4;cursor:default;pointer-events:none;}
 
   .event-log{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin-bottom:20px;}
   .elabel{font-family:var(--mono);font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px;}
@@ -271,6 +291,12 @@ const steps = [
     via: 'via Genie Space · Partnerships',
     trace: ['Genie Space · partnerships', 'Applying Unity Catalog permissions', 'Running certified query', 'Formatting answer'],
     text: 'Zalando and ASOS together cover 68% of wholesale GMV this quarter, with ASOS growing faster.',
+    analysis: {
+      understanding: 'Partner-level GMV, year-over-year growth, and sell-through for the current quarter.',
+      data: 'fact_wholesale_orders, fact_wholesale_shipments — Partnerships domain',
+      thinking: 'Grouped orders by partner for the current and prior-year quarter to compute YoY growth, then joined shipped units against sold units to compute sell-through.'
+    },
+    followups: ['Break this down by month', 'Show only ASOS', 'Compare to last quarter'],
     query: `WITH cur AS (
   SELECT partner, SUM(gmv) AS gmv, SUM(units_sold) AS units_sold
   FROM fact_wholesale_orders
@@ -305,6 +331,12 @@ JOIN shipped ON shipped.partner = cur.partner`,
     via: 'via Genie Space · Partnerships',
     trace: ['Genie Space · partnerships', 'Aggregating monthly GMV', 'Rendering chart'],
     text: 'Wholesale sales peaked in Nov–Dec, with the usual summer dip in Jul–Aug.',
+    analysis: {
+      understanding: 'Monthly GMV trend for the Partnerships domain over the last 12 months.',
+      data: 'fact_wholesale_orders — Partnerships domain, monthly grain',
+      thinking: 'Aggregated GMV by calendar month for 2025 and ordered chronologically to surface the seasonal pattern.'
+    },
+    followups: ['Zoom into Q4', 'Split by partner', 'Show this as % growth'],
     query: `SELECT month, gmv
 FROM metric_partner_summary_monthly
 WHERE domain = 'partnerships' AND year = 2025
@@ -324,6 +356,12 @@ ORDER BY month`,
     via: 'via Genie Space · Partnerships',
     trace: ['Genie Space · partnerships', 'Ranking by revenue', 'Formatting answer'],
     text: 'Top 3 by revenue at ASOS last month:',
+    analysis: {
+      understanding: 'Best-selling products at a single partner (ASOS), ranked by revenue, for last calendar month.',
+      data: 'fact_wholesale_orders — Partnerships domain, filtered to partner = ASOS',
+      thinking: 'Grouped units and revenue by product for last month, filtered to ASOS, and ranked by revenue descending.'
+    },
+    followups: ['Rank by units instead', 'Show this for Zalando', 'Compare to last month'],
     query: `SELECT product, units, revenue
 FROM metric_top_products
 WHERE domain = 'partnerships' AND partner = 'ASOS' AND month = 'last_month'
@@ -335,6 +373,190 @@ ORDER BY revenue DESC LIMIT 3`,
   },
   { special: 'review', trace: ['Orchestrator: pulling certified metrics', 'Running mini root-cause pass', 'Retrieving closest prior review', 'Drafting summary'] }
 ];
+
+const followupAnswers = {
+  'Break this down by month': {
+    metric: 'partner_summary_monthly',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Grouping by month and partner', 'Formatting answer'],
+    text: 'GMV by month this quarter, split by partner:',
+    html: `<table><thead><tr><th>Month</th><th>Zalando</th><th>ASOS</th></tr></thead>
+      <tbody><tr><td>Apr</td><td>€5.9M</td><td>€3.4M</td></tr>
+      <tr><td>May</td><td>€6.1M</td><td>€3.7M</td></tr>
+      <tr><td>Jun</td><td>€6.4M</td><td>€4.1M</td></tr></tbody></table>`,
+    analysis: {
+      understanding: 'Same quarter, broken into monthly GMV per partner instead of one quarterly total.',
+      data: 'fact_wholesale_orders — Partnerships domain, monthly grain',
+      thinking: 'Grouped GMV by month and partner within the current quarter, ordered chronologically.'
+    },
+    query: `SELECT DATE_TRUNC('month', order_date) AS month, partner, SUM(gmv) AS gmv
+FROM fact_wholesale_orders
+WHERE quarter = 'Q2-2026'
+GROUP BY 1, 2
+ORDER BY 1`
+  },
+  'Show only ASOS': {
+    metric: 'partner_summary_asos',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Filtering to partner = ASOS', 'Formatting answer'],
+    text: 'ASOS this quarter: €11.2M GMV, +14% YoY, 58% sell-through.',
+    html: `<table><thead><tr><th>Partner</th><th>GMV</th><th>YoY</th><th>Sell-through</th></tr></thead>
+      <tbody><tr><td>ASOS</td><td>€11.2M</td><td>+14%</td><td>58%</td></tr></tbody></table>`,
+    analysis: {
+      understanding: 'Same partner-summary metric, filtered to a single partner (ASOS).',
+      data: 'fact_wholesale_orders, fact_wholesale_shipments — filtered to partner = ASOS',
+      thinking: 'Applied the same YoY and sell-through calculation as the full summary, with an added filter on partner.'
+    },
+    query: `SELECT partner, gmv, yoy_growth_pct, sell_through_pct
+FROM (
+  -- same query as partner_summary
+) t
+WHERE partner = 'ASOS'`
+  },
+  'Compare to last quarter': {
+    metric: 'partner_summary_qoq',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Comparing Q1 vs Q2 GMV', 'Formatting answer'],
+    text: 'GMV grew 4% quarter-over-quarter — €28.5M in Q1 to €29.6M in Q2.',
+    html: `<div class="bars" id="barsRowQoQ">
+      <div class="bar" data-h="93"><span>Q1 · €28.5M</span></div>
+      <div class="bar" data-h="100"><span>Q2 · €29.6M</span></div>
+    </div>`,
+    analysis: {
+      understanding: 'Total wholesale GMV this quarter vs. the immediately prior quarter (quarter-over-quarter, not year-over-year).',
+      data: 'fact_wholesale_orders — Partnerships domain',
+      thinking: 'Summed GMV for Q1-2026 and Q2-2026 separately, then computed the percentage change between the two.'
+    },
+    query: `WITH q1 AS (SELECT SUM(gmv) AS gmv FROM fact_wholesale_orders WHERE quarter = 'Q1-2026'),
+     q2 AS (SELECT SUM(gmv) AS gmv FROM fact_wholesale_orders WHERE quarter = 'Q2-2026')
+SELECT q1.gmv AS q1_gmv, q2.gmv AS q2_gmv,
+  ROUND((q2.gmv - q1.gmv) / q1.gmv * 100, 1) AS qoq_growth_pct
+FROM q1, q2`
+  },
+  'Zoom into Q4': {
+    metric: 'timeline_q4',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Filtering to Oct–Dec', 'Rendering chart'],
+    text: 'Q4 alone — the ramp into the Winter Sale campaign:',
+    html: `<div class="bars" id="barsRowQ4">
+      <div class="bar" data-h="55"><span>O</span></div>
+      <div class="bar" data-h="80"><span>N</span></div>
+      <div class="bar" data-h="100"><span>D</span></div>
+    </div>`,
+    analysis: {
+      understanding: 'Same monthly GMV trend, filtered to just October–December.',
+      data: 'fact_wholesale_orders — Partnerships domain, monthly grain',
+      thinking: 'Reused the monthly aggregation, filtered to the last quarter of the year.'
+    },
+    query: `SELECT month, gmv
+FROM metric_partner_summary_monthly
+WHERE domain = 'partnerships' AND year = 2025 AND month IN (10, 11, 12)
+ORDER BY month`
+  },
+  'Split by partner': {
+    metric: 'timeline_split',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Splitting trend by partner', 'Formatting answer'],
+    text: "Zalando drives the steady baseline through the year; ASOS's growth is concentrated in Q4, around the Winter Sale campaign.",
+    html: `<table><thead><tr><th>Partner</th><th>Seasonal pattern</th></tr></thead>
+      <tbody><tr><td>Zalando</td><td>Steady, low seasonality</td></tr>
+      <tr><td>ASOS</td><td>Sharp Q4 spike (Winter Sale)</td></tr></tbody></table>`,
+    analysis: {
+      understanding: 'Same yearly trend, broken out by partner instead of shown as one combined line.',
+      data: 'fact_wholesale_orders — Partnerships domain, monthly grain by partner',
+      thinking: 'Aggregated GMV by month and partner, then compared each partner\'s seasonal shape.'
+    },
+    query: `SELECT DATE_TRUNC('month', order_date) AS month, partner, SUM(gmv) AS gmv
+FROM fact_wholesale_orders
+WHERE year(order_date) = 2025
+GROUP BY 1, 2
+ORDER BY 1, 2`
+  },
+  'Show this as % growth': {
+    metric: 'timeline_pct',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Computing YoY % per month', 'Rendering chart'],
+    text: 'Same trend, as year-over-year % growth per month:',
+    html: `<div class="bars" id="barsRowPct">
+      <div class="bar" data-h="30"><span>J</span></div><div class="bar" data-h="35"><span>F</span></div>
+      <div class="bar" data-h="40"><span>M</span></div><div class="bar" data-h="55"><span>A</span></div>
+      <div class="bar" data-h="60"><span>M</span></div><div class="bar" data-h="50"><span>J</span></div>
+      <div class="bar" data-h="45"><span>J</span></div><div class="bar" data-h="42"><span>A</span></div>
+      <div class="bar" data-h="65"><span>S</span></div><div class="bar" data-h="75"><span>O</span></div>
+      <div class="bar" data-h="90"><span>N</span></div><div class="bar" data-h="100"><span>D</span></div>
+    </div>`,
+    analysis: {
+      understanding: 'Same monthly trend, expressed as YoY % growth instead of absolute GMV.',
+      data: 'fact_wholesale_orders — current and prior year, monthly grain',
+      thinking: 'Joined each month against the same month a year earlier and computed the percentage change.'
+    },
+    query: `SELECT cur.month, ROUND((cur.gmv - ly.gmv) / ly.gmv * 100, 1) AS yoy_growth_pct
+FROM metric_partner_summary_monthly cur
+JOIN metric_partner_summary_monthly ly
+  ON ly.month = cur.month AND ly.year = cur.year - 1
+WHERE cur.year = 2025
+ORDER BY cur.month`
+  },
+  'Rank by units instead': {
+    metric: 'top_products_units',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Re-ranking by units sold', 'Formatting answer'],
+    text: 'Same top 3 at ASOS, ranked by units instead of revenue — order stays the same this month:',
+    html: `<table><thead><tr><th>#</th><th>Product</th><th>Units</th><th>Revenue</th></tr></thead>
+      <tbody><tr><td>1</td><td>Samba OG</td><td>4,120</td><td>€288K</td></tr>
+      <tr><td>2</td><td>Ultraboost Light</td><td>2,860</td><td>€401K</td></tr>
+      <tr><td>3</td><td>Firebird Track Jacket</td><td>2,010</td><td>€153K</td></tr></tbody></table>`,
+    analysis: {
+      understanding: 'Same product list at ASOS, ordered by units sold instead of revenue.',
+      data: 'fact_wholesale_orders — Partnerships domain, filtered to partner = ASOS',
+      thinking: 'Same grouping as the original query, with ORDER BY switched from revenue to units.'
+    },
+    query: `SELECT product, units, revenue
+FROM metric_top_products
+WHERE domain = 'partnerships' AND partner = 'ASOS' AND month = 'last_month'
+ORDER BY units DESC LIMIT 3`
+  },
+  'Show this for Zalando': {
+    metric: 'top_products_zalando',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Filtering to partner = Zalando', 'Formatting answer'],
+    text: 'Top 3 by revenue at Zalando last month:',
+    html: `<table><thead><tr><th>#</th><th>Product</th><th>Units</th><th>Revenue</th></tr></thead>
+      <tbody><tr><td>1</td><td>Ultraboost Light</td><td>3,640</td><td>€512K</td></tr>
+      <tr><td>2</td><td>Samba OG</td><td>3,180</td><td>€223K</td></tr>
+      <tr><td>3</td><td>Tiro Track Jacket</td><td>2,410</td><td>€187K</td></tr></tbody></table>`,
+    analysis: {
+      understanding: 'Same top-products metric, filtered to a different partner (Zalando instead of ASOS).',
+      data: 'fact_wholesale_orders — Partnerships domain, filtered to partner = Zalando',
+      thinking: 'Same query as the original, with the partner filter changed.'
+    },
+    query: `SELECT product, units, revenue
+FROM metric_top_products
+WHERE domain = 'partnerships' AND partner = 'Zalando' AND month = 'last_month'
+ORDER BY revenue DESC LIMIT 3`
+  },
+  'Compare to last month': {
+    metric: 'top_products_mom',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Comparing to prior month', 'Formatting answer'],
+    text: 'Samba OG held #1 at ASOS both months; Ultraboost Light moved up from #3 to #2, swapping places with Firebird Track Jacket.',
+    html: `<table><thead><tr><th>Product</th><th>Last month</th><th>This month</th></tr></thead>
+      <tbody><tr><td>Samba OG</td><td>#1</td><td>#1</td></tr>
+      <tr><td>Ultraboost Light</td><td>#3</td><td>#2</td></tr>
+      <tr><td>Firebird Track Jacket</td><td>#2</td><td>#3</td></tr></tbody></table>`,
+    analysis: {
+      understanding: "This month's top-3 ranking at ASOS compared against last month's ranking.",
+      data: 'fact_wholesale_orders — Partnerships domain, filtered to partner = ASOS, two most recent months',
+      thinking: 'Ran the same ranking query for both months and compared rank position per product.'
+    },
+    query: `SELECT product,
+  RANK() OVER (PARTITION BY month ORDER BY revenue DESC) AS rank,
+  month
+FROM metric_top_products
+WHERE domain = 'partnerships' AND partner = 'ASOS'
+  AND month IN ('last_month', 'month_before_last')`
+  }
+};
 
 function userMsg(name, text){
   const el = document.createElement('div');
@@ -378,23 +600,37 @@ function removeTyping(){
 function botMsg(step){
   const el = document.createElement('div');
   el.className = 'msg';
+  const analysisHtml = step.analysis ? `
+        <details class="query-toggle"><summary></summary>
+          <div class="analysis-body">
+            <div class="analysis-block"><div class="alabel">Understanding the question</div><div class="atext">${step.analysis.understanding}</div></div>
+            <div class="analysis-block"><div class="alabel">Found relevant data</div><div class="atext">${step.analysis.data}</div></div>
+            <div class="analysis-block"><div class="alabel">Thinking steps</div><div class="atext">${step.analysis.thinking}</div></div>
+            <div class="query-box">${step.query || ''}</div>
+          </div>
+        </details>` : '';
+  const followupsHtml = step.followups ? `
+        <div class="suggested">${step.followups.map(f => `<span class="sugg-chip">${f}</span>`).join('')}</div>` : '';
   el.innerHTML = `<div class="avatar bot">AI</div>
     <div style="flex:1;"><div class="msg-name">Assistant</div>
       <div class="a-card">
         ${step.via ? `<span class="via-tag">⚙ ${step.via}</span>` : ''}
         <div class="a-text">${step.text}</div>
         ${step.html || ''}
-        <details class="query-toggle"><summary></summary><div class="query-box">${step.query || ''}</div></details>
+        ${analysisHtml}
         <div class="feedback">
           <button class="fb-btn" data-metric="${step.metric}" data-dir="up">👍 helpful</button>
           <button class="fb-btn" data-metric="${step.metric}" data-dir="down">👎 not quite</button>
+          <button class="review-link" data-metric="${step.metric}">🚩 Request review</button>
           <span class="fb-note" data-log-for="${step.metric}"></span>
         </div>
+        ${followupsHtml}
       </div>
     </div>`;
   chatBody.appendChild(el);
   el.scrollIntoView({behavior:'smooth', block:'end'});
   wireFeedback(el);
+  wireFollowups(el);
   if(step.html && step.html.includes('bars')){
     setTimeout(()=>{
       el.querySelectorAll('.bar').forEach(b=>{ b.style.height = b.dataset.h + '%'; });
@@ -422,6 +658,46 @@ function wireFeedback(scopeEl){
       const time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
       row.innerHTML = time + ' — <b>' + metric + '</b> rated ' + (dir==='up' ? '👍' : '👎') + ' → evaluation event logged, feeds weekly accuracy review';
       eventRows.prepend(row);
+    });
+  });
+
+  scopeEl.querySelectorAll('.review-link').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      btn.textContent = '🚩 Flagged for review';
+      btn.disabled = true;
+      const metric = btn.dataset.metric;
+      const note = document.createElement('span');
+      note.className = 'review-confirm';
+      note.textContent = 'Partnerships Analytics notified';
+      btn.insertAdjacentElement('afterend', note);
+
+      eventLog.style.display = 'block';
+      eventEmpty.style.display = 'none';
+      const row = document.createElement('div');
+      row.className = 'event-row';
+      const time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+      row.innerHTML = time + ' — <b>' + metric + '</b> flagged for review → sent to Partnerships Analytics with full thread context';
+      eventRows.prepend(row);
+    });
+  });
+}
+
+function wireFollowups(scopeEl){
+  scopeEl.querySelectorAll('.sugg-chip').forEach(chip=>{
+    chip.addEventListener('click', async ()=>{
+      if(chip.classList.contains('used')) return;
+      const label = chip.textContent;
+      const answer = followupAnswers[label];
+      if(!answer) return;
+      chip.classList.add('used');
+
+      userMsg('Partner Lead', label);
+      await sleep(400);
+      typingBubble();
+      await runBackendTrace(answer.trace);
+      await sleep(150);
+      removeTyping();
+      botMsg(answer);
     });
   });
 }
