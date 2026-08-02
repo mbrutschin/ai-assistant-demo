@@ -174,14 +174,68 @@
       </div>
     </div>
     <ul class="review-notes" id="reviewNotes">
-      <li>The Winter Sale campaign (Nov 15 – Dec 20) drove much of this month's volume, representing an estimated 34% of December GMV.<span class="src">source: campaign attribution, marketing domain — estimate, not a certified metric</span></li>
-      <li>GMV growth this quarter was led by ASOS (+14% YoY), narrowing the gap with Zalando as the largest wholesale partner.<span class="src">source: partner_summary metric</span></li>
-      <li>Operating profit % improved slightly despite a higher return rate — sell-through gains offset markdown pressure.<span class="src">source: profitability metric</span></li>
-      <li>Return rate ticked up 0.4pt; not yet flagged as a trend — analyst to confirm before this line goes to leadership.<span class="src">source: returns metric · flagged, not auto-explained</span></li>
+      <li>The Winter Sale campaign (Nov 15 – Dec 20) drove much of this month's volume, representing an estimated 34% of December GMV.<span class="src">source: campaign attribution, marketing domain — estimate, not a certified metric</span>
+        <details class="query-toggle"><summary></summary><div class="query-box">WITH campaign AS (
+  SELECT SUM(gmv) AS campaign_gmv
+  FROM fact_wholesale_orders
+  WHERE campaign_id = 'winter_sale_2025' AND month = '2025-12'
+),
+total AS (
+  SELECT SUM(gmv) AS total_gmv
+  FROM fact_wholesale_orders
+  WHERE month = '2025-12'
+)
+SELECT ROUND(campaign.campaign_gmv / total.total_gmv * 100, 1) AS pct_of_month_gmv
+FROM campaign, total</div></details>
+      </li>
+      <li>GMV growth this quarter was led by ASOS (+14% YoY), above the 11% blended average across all wholesale partners — Zalando trailed slightly at +9%, still the larger partner by GMV.<span class="src">source: partner_summary metric</span>
+        <details class="query-toggle"><summary></summary><div class="query-box">WITH cur AS (
+  SELECT partner, SUM(gmv) AS gmv
+  FROM fact_wholesale_orders
+  WHERE month = '2025-12'
+  GROUP BY partner
+),
+ly AS (
+  SELECT partner, SUM(gmv) AS gmv_ly
+  FROM fact_wholesale_orders
+  WHERE month = '2024-12'
+  GROUP BY partner
+)
+SELECT cur.partner, cur.gmv,
+  ROUND((cur.gmv - ly.gmv_ly) / ly.gmv_ly * 100, 1) AS yoy_growth_pct
+FROM cur
+JOIN ly ON ly.partner = cur.partner</div></details>
+      </li>
+      <li>Operating profit % improved slightly despite a higher return rate — sell-through gains offset markdown pressure.<span class="src">source: profitability metric</span>
+        <details class="query-toggle"><summary></summary><div class="query-box">WITH pnl AS (
+  SELECT SUM(gmv) AS revenue,
+         SUM(cogs + markdown_cost + opex) AS total_cost
+  FROM fact_wholesale_pnl
+  WHERE month = '2025-12'
+)
+SELECT ROUND((revenue - total_cost) / revenue * 100, 1) AS operating_profit_pct
+FROM pnl</div></details>
+      </li>
+      <li>Return rate ticked up 0.4pt; not yet flagged as a trend — analyst to confirm before this line goes to leadership.<span class="src">source: returns metric · flagged, not auto-explained</span>
+        <details class="query-toggle"><summary></summary><div class="query-box">WITH cur AS (
+  SELECT SUM(units_returned) AS returned, SUM(units_sold) AS sold
+  FROM fact_wholesale_returns
+  WHERE month = '2025-12'
+),
+prior AS (
+  SELECT SUM(units_returned) AS returned, SUM(units_sold) AS sold
+  FROM fact_wholesale_returns
+  WHERE month = '2025-11'
+)
+SELECT
+  ROUND(cur.returned / cur.sold * 100, 1) AS return_rate_pct,
+  ROUND(cur.returned / cur.sold * 100 - prior.returned / prior.sold * 100, 1) AS delta_pt
+FROM cur, prior</div></details>
+      </li>
     </ul>
   </div>
 
-  <footer>Concept demo - Internal case study.</footer>
+  <footer>Concept demo — illustrative figures, adidas-inspired styling for an internal case study, not an official adidas product.</footer>
 </div>
 
 <script>
@@ -202,9 +256,30 @@ const steps = [
     q: 'Summarize sales by partner this quarter',
     metric: 'partner_summary',
     text: 'Zalando and ASOS together cover 68% of wholesale GMV this quarter, with ASOS growing faster.',
-    query: `SELECT partner, gmv, yoy_growth, sell_through
-FROM metric_partner_summary
-WHERE domain = 'partnerships' AND quarter = 'Q2-2026'`,
+    query: `WITH cur AS (
+  SELECT partner, SUM(gmv) AS gmv, SUM(units_sold) AS units_sold
+  FROM fact_wholesale_orders
+  WHERE quarter = 'Q2-2026'
+  GROUP BY partner
+),
+ly AS (
+  SELECT partner, SUM(gmv) AS gmv_ly
+  FROM fact_wholesale_orders
+  WHERE quarter = 'Q2-2025'
+  GROUP BY partner
+),
+shipped AS (
+  SELECT partner, SUM(units_shipped) AS units_shipped
+  FROM fact_wholesale_shipments
+  WHERE quarter = 'Q2-2026'
+  GROUP BY partner
+)
+SELECT cur.partner, cur.gmv,
+  ROUND((cur.gmv - ly.gmv_ly) / ly.gmv_ly * 100, 1) AS yoy_growth_pct,
+  ROUND(cur.units_sold / shipped.units_shipped * 100, 1) AS sell_through_pct
+FROM cur
+JOIN ly ON ly.partner = cur.partner
+JOIN shipped ON shipped.partner = cur.partner`,
     html: `<table><thead><tr><th>Partner</th><th>GMV</th><th>YoY</th><th>Sell-through</th></tr></thead>
       <tbody><tr><td>Zalando</td><td>€18.4M</td><td>+9%</td><td>61%</td></tr>
       <tr><td>ASOS</td><td>€11.2M</td><td>+14%</td><td>58%</td></tr></tbody></table>`
