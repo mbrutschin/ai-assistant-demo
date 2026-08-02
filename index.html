@@ -62,6 +62,19 @@
   .typing span:nth-child(3){animation-delay:.3s;}
   @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.4;}30%{transform:translateY(-4px);opacity:1;}}
 
+  .backend-log{display:flex;flex-direction:column;gap:3px;padding:2px 0;}
+  .trace-line{
+    font-family:var(--mono);font-size:10.5px;color:var(--muted);opacity:0;
+    animation:traceIn .3s ease forwards;
+  }
+  .trace-line.active{color:var(--accent);}
+  @keyframes traceIn{from{opacity:0;transform:translateY(3px);}to{opacity:1;transform:translateY(0);}}
+
+  .via-tag{
+    font-family:var(--mono);font-size:10px;color:var(--muted);opacity:.75;
+    margin-bottom:8px;display:block;
+  }
+
   .a-card{background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-top:2px;}
   .a-text{font-size:14px;margin-bottom:4px;}
   table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;}
@@ -150,7 +163,7 @@
     <div class="review-top">
       <div>
         <h2>Wholesale Partnership — Business Review</h2>
-        <div class="rsub">December 2025 (Q4) · draft generated from certified metrics</div>
+        <div class="rsub">December 2025 (Q4) · draft generated from certified metrics · via Orchestrator</div>
       </div>
       <span class="draft-tag">draft — pending analyst review</span>
     </div>
@@ -255,6 +268,8 @@ const steps = [
   {
     q: 'Summarize sales by partner this quarter',
     metric: 'partner_summary',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Applying Unity Catalog permissions', 'Running certified query', 'Formatting answer'],
     text: 'Zalando and ASOS together cover 68% of wholesale GMV this quarter, with ASOS growing faster.',
     query: `WITH cur AS (
   SELECT partner, SUM(gmv) AS gmv, SUM(units_sold) AS units_sold
@@ -287,6 +302,8 @@ JOIN shipped ON shipped.partner = cur.partner`,
   {
     q: 'Show me the sales timeline for the last year',
     metric: 'timeline',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Aggregating monthly GMV', 'Rendering chart'],
     text: 'Wholesale sales peaked in Nov–Dec, with the usual summer dip in Jul–Aug.',
     query: `SELECT month, gmv
 FROM metric_partner_summary_monthly
@@ -304,6 +321,8 @@ ORDER BY month`,
   {
     q: 'What were the top-selling products at ASOS last month?',
     metric: 'top_products',
+    via: 'via Genie Space · Partnerships',
+    trace: ['Genie Space · partnerships', 'Ranking by revenue', 'Formatting answer'],
     text: 'Top 3 by revenue at ASOS last month:',
     query: `SELECT product, units, revenue
 FROM metric_top_products
@@ -314,7 +333,7 @@ ORDER BY revenue DESC LIMIT 3`,
       <tr><td>2</td><td>Ultraboost Light</td><td>2,860</td><td>€401K</td></tr>
       <tr><td>3</td><td>Firebird Track Jacket</td><td>2,010</td><td>€153K</td></tr></tbody></table>`
   },
-  { special: 'review' }
+  { special: 'review', trace: ['Orchestrator: pulling certified metrics', 'Running mini root-cause pass', 'Retrieving closest prior review', 'Drafting summary'] }
 ];
 
 function userMsg(name, text){
@@ -331,9 +350,24 @@ function typingBubble(){
   el.className = 'msg';
   el.id = 'typingRow';
   el.innerHTML = `<div class="avatar bot">AI</div>
-    <div><div class="msg-name">Assistant</div><div class="typing"><span></span><span></span><span></span></div></div>`;
+    <div><div class="msg-name">Assistant</div><div class="backend-log" id="backendLog"></div></div>`;
   chatBody.appendChild(el);
   el.scrollIntoView({behavior:'smooth', block:'end'});
+}
+
+async function runBackendTrace(lines){
+  const container = document.getElementById('backendLog');
+  if(!container || !lines) return;
+  for(const line of container.querySelectorAll('.trace-line')){ line.classList.remove('active'); }
+  for(const line of lines){
+    const rows = container.querySelectorAll('.trace-line');
+    rows.forEach(r => r.classList.remove('active'));
+    const p = document.createElement('div');
+    p.className = 'trace-line active';
+    p.textContent = '› ' + line;
+    container.appendChild(p);
+    await sleep(340);
+  }
 }
 
 function removeTyping(){
@@ -347,6 +381,7 @@ function botMsg(step){
   el.innerHTML = `<div class="avatar bot">AI</div>
     <div style="flex:1;"><div class="msg-name">Assistant</div>
       <div class="a-card">
+        ${step.via ? `<span class="via-tag">⚙ ${step.via}</span>` : ''}
         <div class="a-text">${step.text}</div>
         ${step.html || ''}
         <details class="query-toggle"><summary></summary><div class="query-box">${step.query || ''}</div></details>
@@ -455,6 +490,10 @@ async function handleStepClick(){
   const step = steps[stepIndex];
 
   if(step.special === 'review'){
+    typingBubble();
+    await runBackendTrace(step.trace);
+    await sleep(200);
+    removeTyping();
     await revealReview();
     stepIndex++;
     updateButtonLabel();
@@ -468,7 +507,8 @@ async function handleStepClick(){
   composerInput.value = '';
   await sleep(450);
   typingBubble();
-  await sleep(1000);
+  await runBackendTrace(step.trace);
+  await sleep(150);
   removeTyping();
   botMsg(step);
 
