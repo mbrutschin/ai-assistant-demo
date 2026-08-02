@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Partnerships Assistant — Live Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A0A0A; --panel:#141414; --panel-2:#1C1C1C; --border:#2A2A2A;
+    --text:#FFFFFF; --muted:#9A9A9A;
+    --accent:#C8FF3D; --accent-dim:rgba(200,255,61,0.12);
+    --display:'Archivo Black', sans-serif; --sans:'Inter', sans-serif; --mono:'IBM Plex Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.5;}
+  .wrap{max-width:760px;margin:0 auto;padding:0 24px 90px;}
+
+  header{position:relative;padding:64px 0 32px;overflow:hidden;}
+  .stripes{position:absolute;top:-20px;right:-10px;width:120px;height:180%;display:flex;gap:9px;transform:skewX(-18deg);opacity:.5;pointer-events:none;}
+  .stripes span{flex:1;background:linear-gradient(180deg,var(--text),transparent 85%);}
+  .eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:0.18em;text-transform:uppercase;color:var(--accent);margin-bottom:16px;}
+  h1{font-family:var(--display);font-size:clamp(30px,5vw,44px);margin:0;letter-spacing:-0.01em;text-transform:uppercase;line-height:1.05;}
+
+  .chat{background:var(--panel);border:1px solid var(--border);border-radius:14px 14px 0 0;overflow:hidden;min-height:60px;border-bottom:none;}
+  .chat-header{padding:14px 20px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;}
+  .dot3{width:6px;height:6px;border-radius:50%;background:var(--accent);}
+  .chat-body{padding:22px;display:flex;flex-direction:column;gap:20px;min-height:20px;}
+
+  .composer{
+    display:flex;gap:10px;align-items:center;
+    background:var(--panel-2);border:1px solid var(--border);border-top:1px dashed var(--border);
+    border-radius:0 0 14px 14px;padding:14px 16px;margin-bottom:24px;
+  }
+  .composer input{
+    flex:1;background:transparent;border:none;outline:none;color:var(--text);
+    font-family:var(--sans);font-size:14px;
+  }
+  .composer input::placeholder{color:var(--muted);}
+  .cursor{display:inline-block;width:2px;height:14px;background:var(--accent);margin-left:2px;vertical-align:middle;animation:blink 1s step-end infinite;}
+  @keyframes blink{50%{opacity:0;}}
+  .step-btn{
+    display:inline-flex;align-items:center;gap:8px;white-space:nowrap;max-width:340px;
+    font-family:var(--sans);font-weight:700;font-size:13px;letter-spacing:0.01em;
+    background:var(--accent);color:#0A0A0A;border:none;border-radius:30px;
+    padding:11px 18px;cursor:pointer;transition:transform .15s, box-shadow .15s;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  .step-btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(200,255,61,0.25);}
+  .step-btn:disabled{opacity:.5;cursor:default;transform:none;box-shadow:none;}
+
+  .msg{display:flex;gap:12px;opacity:0;transform:translateY(8px);animation:rise .4s ease forwards;}
+  @keyframes rise{to{opacity:1;transform:translateY(0);}}
+  .avatar{width:32px;height:32px;border-radius:8px;flex:0 0 32px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;font-weight:700;}
+  .avatar.user{background:var(--panel-2);color:var(--text);border:1px solid var(--border);}
+  .avatar.bot{background:var(--accent-dim);color:var(--accent);}
+  .msg-name{font-size:12.5px;font-weight:700;margin-bottom:5px;color:var(--muted);text-transform:uppercase;letter-spacing:0.03em;}
+  .bubble{font-size:14px;}
+  .typing{display:flex;gap:4px;padding:6px 0;}
+  .typing span{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:bounce 1.1s infinite;}
+  .typing span:nth-child(2){animation-delay:.15s;}
+  .typing span:nth-child(3){animation-delay:.3s;}
+  @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.4;}30%{transform:translateY(-4px);opacity:1;}}
+
+  .a-card{background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-top:2px;}
+  .a-text{font-size:14px;margin-bottom:4px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;}
+  th{text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:0.05em;text-transform:uppercase;color:var(--muted);padding:0 10px 8px;border-bottom:1px solid var(--border);}
+  td{padding:9px 10px;border-bottom:1px solid var(--border);}
+  tr:last-child td{border-bottom:none;}
+
+  .bars{display:flex;align-items:flex-end;gap:5px;height:90px;margin:16px 4px 22px;}
+  .bar{flex:1;background:linear-gradient(180deg,var(--accent),rgba(200,255,61,0.15));border-radius:2px 2px 0 0;height:0;transition:height .7s cubic-bezier(.2,.8,.3,1);position:relative;}
+  .bar span{position:absolute;bottom:-17px;left:0;right:0;text-align:center;font-family:var(--mono);font-size:9px;color:var(--muted);}
+
+  .feedback{display:flex;align-items:center;gap:10px;margin-top:14px;}
+  .fb-btn{font-family:var(--mono);font-size:12px;border:1px solid var(--border);background:var(--panel);color:var(--muted);padding:6px 12px;border-radius:20px;cursor:pointer;transition:all .2s;}
+  .fb-btn:hover{border-color:var(--accent);color:var(--text);}
+  .fb-btn.picked{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+  .fb-note{font-family:var(--mono);font-size:10.5px;color:var(--muted);}
+
+  .query-toggle{margin-top:12px;}
+  .query-toggle summary{cursor:pointer;font-family:var(--mono);font-size:11px;color:var(--muted);list-style:none;}
+  .query-toggle summary::-webkit-details-marker{display:none;}
+  .query-toggle summary:before{content:"▸ see query";}
+  .query-toggle[open] summary:before{content:"▾ see query";}
+  .query-box{font-family:var(--mono);font-size:11px;color:var(--accent);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin-top:8px;white-space:pre-wrap;}
+
+  .event-log{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin-bottom:20px;}
+  .elabel{font-family:var(--mono);font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px;}
+  #eventEmpty{font-family:var(--mono);font-size:11px;color:var(--muted);opacity:.6;}
+  .event-row{font-family:var(--mono);font-size:11.5px;color:var(--muted);padding:5px 0;border-bottom:1px dashed var(--border);opacity:0;animation:rise .4s ease forwards;}
+  .event-row:last-child{border-bottom:none;}
+  .event-row b{color:var(--text);}
+
+  .review{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:28px 26px;opacity:0;}
+  .review.show{animation:rise .5s ease forwards;}
+  .review-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;flex-wrap:wrap;gap:10px;}
+  .review-top h2{font-family:var(--display);font-size:18px;margin:0 0 6px;text-transform:uppercase;letter-spacing:0.01em;}
+  .review-top .rsub{font-size:12px;color:var(--muted);font-family:var(--mono);}
+  .draft-tag{font-family:var(--mono);font-size:10.5px;color:var(--accent);background:var(--accent-dim);padding:4px 10px;border-radius:20px;white-space:nowrap;height:fit-content;}
+  .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;}
+  @media (max-width:560px){.kpi-row{grid-template-columns:repeat(2,1fr);}}
+  .kpi{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:14px;opacity:0;transform:translateY(6px);}
+  .kpi.show{animation:rise .4s ease forwards;}
+  .kpi .klabel{font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;}
+  .kpi .kval{font-size:19px;font-weight:800;}
+  .kpi .ktrend{font-family:var(--mono);font-size:10.5px;margin-top:2px;color:var(--accent);}
+  .split-bar{margin-bottom:22px;}
+  .slabel{font-size:12px;color:var(--muted);margin-bottom:8px;}
+  .split-track{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--panel-2);}
+  .split-seg{height:100%;width:0;transition:width 1s cubic-bezier(.2,.8,.3,1);}
+  .split-legend{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap;}
+  .split-legend span{font-family:var(--mono);font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+  .dot{width:8px;height:8px;border-radius:2px;display:inline-block;}
+  .review-notes{font-size:13.5px;list-style:none;margin:0;padding:0;border-top:1px solid var(--border);padding-top:16px;}
+  .review-notes li{margin-bottom:9px;opacity:0;transform:translateY(6px);}
+  .review-notes li.show{animation:rise .4s ease forwards;}
+  .review-notes .src{font-family:var(--mono);font-size:10.5px;color:var(--muted);display:block;margin-top:2px;}
+
+  footer{margin-top:40px;font-size:11.5px;color:var(--muted);text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="stripes"><span></span><span></span><span></span></div>
+    <div class="eyebrow">Live demo</div>
+    <h1>Partnerships<br>Assistant</h1>
+  </header>
+
+  <div class="chat">
+    <div class="chat-header"><span class="dot3"></span>#partnerships-assistant</div>
+    <div class="chat-body" id="chatBody"></div>
+  </div>
+
+  <div class="composer">
+    <input id="composerInput" type="text" placeholder="" readonly>
+    <button class="step-btn" id="stepBtn">Ask: "Summarize sales by partner this quarter"</button>
+  </div>
+
+  <div class="event-log" id="eventLog" style="display:none;">
+    <div class="elabel">Evaluation events captured</div>
+    <div id="eventEmpty">Click 👍 or 👎 on any answer — this is where it lands as a logged event.</div>
+    <div id="eventRows"></div>
+  </div>
+
+  <div class="review" id="reviewBlock" style="display:none;">
+    <div class="review-top">
+      <div>
+        <h2>Wholesale Partnership — Business Review</h2>
+        <div class="rsub">December 2025 (Q4) · draft generated from certified metrics</div>
+      </div>
+      <span class="draft-tag">draft — pending analyst review</span>
+    </div>
+    <div class="kpi-row" id="kpiRow">
+      <div class="kpi"><div class="klabel">Total GMV</div><div class="kval">€42.8M</div><div class="ktrend">▲ 11% YoY</div></div>
+      <div class="kpi"><div class="klabel">Operating profit %</div><div class="kval">14.2%</div><div class="ktrend">▲ 0.6pt</div></div>
+      <div class="kpi"><div class="klabel">Return rate</div><div class="kval">9.8%</div><div class="ktrend">▲ 0.4pt</div></div>
+      <div class="kpi"><div class="klabel">Cancellation rate</div><div class="kval">2.1%</div><div class="ktrend">▼ 0.3pt</div></div>
+    </div>
+    <div class="split-bar">
+      <div class="slabel">Channel split — GMV share</div>
+      <div class="split-track">
+        <div class="split-seg" id="seg1" style="background:var(--accent);"></div>
+        <div class="split-seg" id="seg2" style="background:#5A5A5A;"></div>
+        <div class="split-seg" id="seg3" style="background:#333;"></div>
+      </div>
+      <div class="split-legend">
+        <span><span class="dot" style="background:var(--accent);"></span>Wholesale partners — 52%</span>
+        <span><span class="dot" style="background:#5A5A5A;"></span>Owned e-commerce — 31%</span>
+        <span><span class="dot" style="background:#333;"></span>Own stores — 17%</span>
+      </div>
+    </div>
+    <ul class="review-notes" id="reviewNotes">
+      <li>The Winter Sale campaign (Nov 15 – Dec 20) drove much of this month's volume, representing an estimated 34% of December GMV.<span class="src">source: campaign attribution, marketing domain — estimate, not a certified metric</span></li>
+      <li>GMV growth this quarter was led by ASOS (+14% YoY), narrowing the gap with Zalando as the largest wholesale partner.<span class="src">source: partner_summary metric</span></li>
+      <li>Operating profit % improved slightly despite a higher return rate — sell-through gains offset markdown pressure.<span class="src">source: profitability metric</span></li>
+      <li>Return rate ticked up 0.4pt; not yet flagged as a trend — analyst to confirm before this line goes to leadership.<span class="src">source: returns metric · flagged, not auto-explained</span></li>
+    </ul>
+  </div>
+
+  <footer>Concept demo — illustrative figures, adidas-inspired styling for an internal case study, not an official adidas product.</footer>
+</div>
+
+<script>
+const chatBody = document.getElementById('chatBody');
+const composerInput = document.getElementById('composerInput');
+const stepBtn = document.getElementById('stepBtn');
+const eventLog = document.getElementById('eventLog');
+const eventEmpty = document.getElementById('eventEmpty');
+const eventRows = document.getElementById('eventRows');
+const reviewBlock = document.getElementById('reviewBlock');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let stepIndex = 0;
+const tally = {};
+
+const steps = [
+  {
+    q: 'Summarize sales by partner this quarter',
+    metric: 'partner_summary',
+    text: 'Zalando and ASOS together cover 68% of wholesale GMV this quarter, with ASOS growing faster.',
+    query: `SELECT partner, gmv, yoy_growth, sell_through
+FROM metric_partner_summary
+WHERE domain = 'partnerships' AND quarter = 'Q2-2026'`,
+    html: `<table><thead><tr><th>Partner</th><th>GMV</th><th>YoY</th><th>Sell-through</th></tr></thead>
+      <tbody><tr><td>Zalando</td><td>€18.4M</td><td>+9%</td><td>61%</td></tr>
+      <tr><td>ASOS</td><td>€11.2M</td><td>+14%</td><td>58%</td></tr></tbody></table>`
+  },
+  {
+    q: 'Show me the sales timeline for the last year',
+    metric: 'timeline',
+    text: 'Wholesale sales peaked in Nov–Dec, with the usual summer dip in Jul–Aug.',
+    query: `SELECT month, gmv
+FROM metric_partner_summary_monthly
+WHERE domain = 'partnerships' AND year = 2025
+ORDER BY month`,
+    html: `<div class="bars" id="barsRow">
+      <div class="bar" data-h="38"><span>J</span></div><div class="bar" data-h="34"><span>F</span></div>
+      <div class="bar" data-h="42"><span>M</span></div><div class="bar" data-h="48"><span>A</span></div>
+      <div class="bar" data-h="52"><span>M</span></div><div class="bar" data-h="46"><span>J</span></div>
+      <div class="bar" data-h="30"><span>J</span></div><div class="bar" data-h="28"><span>A</span></div>
+      <div class="bar" data-h="55"><span>S</span></div><div class="bar" data-h="64"><span>O</span></div>
+      <div class="bar" data-h="88"><span>N</span></div><div class="bar" data-h="100"><span>D</span></div>
+    </div>`
+  },
+  {
+    q: 'What were the top-selling products at ASOS last month?',
+    metric: 'top_products',
+    text: 'Top 3 by revenue at ASOS last month:',
+    query: `SELECT product, units, revenue
+FROM metric_top_products
+WHERE domain = 'partnerships' AND partner = 'ASOS' AND month = 'last_month'
+ORDER BY revenue DESC LIMIT 3`,
+    html: `<table><thead><tr><th>#</th><th>Product</th><th>Units</th><th>Revenue</th></tr></thead>
+      <tbody><tr><td>1</td><td>Samba OG</td><td>4,120</td><td>€288K</td></tr>
+      <tr><td>2</td><td>Ultraboost Light</td><td>2,860</td><td>€401K</td></tr>
+      <tr><td>3</td><td>Firebird Track Jacket</td><td>2,010</td><td>€153K</td></tr></tbody></table>`
+  },
+  { special: 'review' }
+];
+
+function userMsg(name, text){
+  const el = document.createElement('div');
+  el.className = 'msg';
+  el.innerHTML = `<div class="avatar user">${name.slice(0,2).toUpperCase()}</div>
+    <div><div class="msg-name">${name}</div><div class="bubble">${text}</div></div>`;
+  chatBody.appendChild(el);
+  el.scrollIntoView({behavior:'smooth', block:'end'});
+}
+
+function typingBubble(){
+  const el = document.createElement('div');
+  el.className = 'msg';
+  el.id = 'typingRow';
+  el.innerHTML = `<div class="avatar bot">AI</div>
+    <div><div class="msg-name">Assistant</div><div class="typing"><span></span><span></span><span></span></div></div>`;
+  chatBody.appendChild(el);
+  el.scrollIntoView({behavior:'smooth', block:'end'});
+}
+
+function removeTyping(){
+  const t = document.getElementById('typingRow');
+  if(t) t.remove();
+}
+
+function botMsg(step){
+  const el = document.createElement('div');
+  el.className = 'msg';
+  el.innerHTML = `<div class="avatar bot">AI</div>
+    <div style="flex:1;"><div class="msg-name">Assistant</div>
+      <div class="a-card">
+        <div class="a-text">${step.text}</div>
+        ${step.html || ''}
+        <details class="query-toggle"><summary></summary><div class="query-box">${step.query || ''}</div></details>
+        <div class="feedback">
+          <button class="fb-btn" data-metric="${step.metric}" data-dir="up">👍 helpful</button>
+          <button class="fb-btn" data-metric="${step.metric}" data-dir="down">👎 not quite</button>
+          <span class="fb-note" data-log-for="${step.metric}"></span>
+        </div>
+      </div>
+    </div>`;
+  chatBody.appendChild(el);
+  el.scrollIntoView({behavior:'smooth', block:'end'});
+  wireFeedback(el);
+  if(step.html && step.html.includes('bars')){
+    setTimeout(()=>{
+      el.querySelectorAll('.bar').forEach(b=>{ b.style.height = b.dataset.h + '%'; });
+    }, 80);
+  }
+}
+
+function wireFeedback(scopeEl){
+  scopeEl.querySelectorAll('.fb-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const metric = btn.dataset.metric;
+      const dir = btn.dataset.dir;
+      scopeEl.querySelectorAll('.fb-btn[data-metric="'+metric+'"]').forEach(b=>b.classList.remove('picked'));
+      btn.classList.add('picked');
+
+      tally[metric] = tally[metric] || {up:0, down:0};
+      tally[metric][dir] += 1;
+      scopeEl.querySelector('.fb-note[data-log-for="'+metric+'"]').textContent =
+        tally[metric].up + ' 👍 · ' + tally[metric].down + ' 👎 recorded';
+
+      eventLog.style.display = 'block';
+      eventEmpty.style.display = 'none';
+      const row = document.createElement('div');
+      row.className = 'event-row';
+      const time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+      row.innerHTML = time + ' — <b>' + metric + '</b> rated ' + (dir==='up' ? '👍' : '👎') + ' → evaluation event logged, feeds weekly accuracy review';
+      eventRows.prepend(row);
+    });
+  });
+}
+
+async function typeInto(el, text){
+  el.value = '';
+  for(let i=0;i<text.length;i++){
+    el.value += text[i];
+    await sleep(16);
+  }
+}
+
+function updateButtonLabel(){
+  if(stepIndex < steps.length){
+    const next = steps[stepIndex];
+    stepBtn.textContent = next.special === 'review'
+      ? 'Generate business review'
+      : 'Ask: "' + next.q + '"';
+    stepBtn.dataset.mode = 'ask';
+  } else {
+    stepBtn.textContent = '↻ Restart demo';
+    stepBtn.dataset.mode = 'restart';
+  }
+}
+
+async function revealReview(){
+  reviewBlock.style.display = 'block';
+  reviewBlock.classList.add('show');
+  reviewBlock.scrollIntoView({behavior:'smooth', block:'start'});
+  await sleep(200);
+  document.querySelectorAll('.kpi').forEach((k,i)=>{
+    setTimeout(()=>k.classList.add('show'), i*160);
+  });
+  await sleep(700);
+  document.getElementById('seg1').style.width = '52%';
+  document.getElementById('seg2').style.width = '31%';
+  document.getElementById('seg3').style.width = '17%';
+  await sleep(600);
+  const notes = document.querySelectorAll('.review-notes li');
+  for(const n of notes){ n.classList.add('show'); await sleep(280); }
+}
+
+function restartDemo(){
+  chatBody.innerHTML = '';
+  eventRows.innerHTML = '';
+  eventLog.style.display = 'none';
+  eventEmpty.style.display = 'block';
+  reviewBlock.style.display = 'none';
+  reviewBlock.classList.remove('show');
+  document.querySelectorAll('.kpi').forEach(k=>k.classList.remove('show'));
+  document.querySelectorAll('.review-notes li').forEach(l=>l.classList.remove('show'));
+  document.getElementById('seg1').style.width = '0';
+  document.getElementById('seg2').style.width = '0';
+  document.getElementById('seg3').style.width = '0';
+  composerInput.value = '';
+  stepIndex = 0;
+  updateButtonLabel();
+}
+
+async function handleStepClick(){
+  if(stepBtn.dataset.mode === 'restart'){
+    restartDemo();
+    return;
+  }
+  stepBtn.disabled = true;
+  const step = steps[stepIndex];
+
+  if(step.special === 'review'){
+    await revealReview();
+    stepIndex++;
+    updateButtonLabel();
+    stepBtn.disabled = false;
+    return;
+  }
+
+  await typeInto(composerInput, step.q);
+  await sleep(350);
+  userMsg('Partner Lead', step.q);
+  composerInput.value = '';
+  await sleep(450);
+  typingBubble();
+  await sleep(1000);
+  removeTyping();
+  botMsg(step);
+
+  stepIndex++;
+  updateButtonLabel();
+  stepBtn.disabled = false;
+}
+
+stepBtn.addEventListener('click', handleStepClick);
+</script>
+</body>
+</html>
